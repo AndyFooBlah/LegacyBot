@@ -248,7 +248,7 @@ export interface ToolRecallRun {
  * the bot's speech across turns until it says `expectInReply`.
  *
  * VoiceCommon's `checkToolRoundTrip` reads the reply only up to the first
- * `turnComplete` after the tool result. On `gemini-live-1` the bot often keeps
+ * `turnComplete` after the tool result. On the current Live model the bot often keeps
  * talking while the call runs ("let me see what we have here…"), the result
  * arrives during that filler, the filler's `turnComplete` follows, and the
  * answer is spoken as a further turn, which that check never reads. The app

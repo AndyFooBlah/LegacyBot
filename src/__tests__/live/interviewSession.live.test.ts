@@ -106,7 +106,7 @@ describeLive(`live: interview session on ${LIVE_MODEL} (returning session, serve
   });
 
   it('tool round trip: searchContext is called to recall something and the result is used', async () => {
-    // Not VoiceCommon's checkToolRoundTrip: on gemini-live-1 the answer often
+    // Not VoiceCommon's checkToolRoundTrip: on the current Live model the answer often
     // comes a turn after the one that check reads (see runToolRecall).
     await customCheck(label, 'tool-round-trip / searchContext', async () => {
       const session = await LiveTestSession.connect({ apiKey: target.apiKey, model: target.model, config: target.config });
