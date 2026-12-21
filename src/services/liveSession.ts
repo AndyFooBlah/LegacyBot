@@ -45,18 +45,29 @@ import { LIVE_MODEL, LIVE_THINKING_LEVEL } from './gemini';
 
 /**
  * Turn-taking mode (flip to compare):
+ *   'auto'   — Gemini server VAD with LOW end-of-speech sensitivity; the
+ *              server waits `silenceDurationMs` (`responseWaitSeconds`) of
+ *              silence before it answers. The app's mode.
  *   'manual' — client-side VAD; the bot waits `responseWaitSeconds` of real
- *              silence before responding (patient, robust to eager end-of-turn).
- *   'auto'   — Gemini server VAD with LOW end-of-speech sensitivity (snappier,
- *              but can grab the turn during a pause on this native-audio model).
+ *              silence before responding. Kept for comparison.
+ *
+ * BiographyBot went manual while the 3.1 Flash Live preview ignored
+ * `silenceDurationMs` and grabbed the turn during reflective pauses.
+ * `LIVE_MODEL` honours it (measured 2026-12-21: a 3000 ms setting waited
+ * through a 2.5 s pause; 2500 ms with LOW sensitivity answered in a median
+ * 2.8 s), so the owner chose native VAD at about 2.5 s (#230).
  *
  * Both modes are exercised against the real API by the live suite.
  */
 export type TurnMode = 'manual' | 'auto';
 export const TURN_MODE: TurnMode = 'auto';
 
-/** `Dossier.responseWaitSeconds` when the family has not set one. */
-export const DEFAULT_RESPONSE_WAIT_SECONDS = 1.5;
+/**
+ * `Dossier.responseWaitSeconds` when the family has not set one: how long
+ * the storyteller may pause before the interviewer steps in. 2.5 s since
+ * #230 (was 1.5 s), so a narrator gathering a memory is not cut off.
+ */
+export const DEFAULT_RESPONSE_WAIT_SECONDS = 2.5;
 
 /** The `useSession` options that decide the Live setup message. */
 export interface SessionLiveOptions {
@@ -88,12 +99,12 @@ export function buildSessionLiveOptions(
       ? { voiceConfig: { prebuiltVoiceConfig: { voiceName: dossier.selectedVoice } } }
       : undefined,
     // How patiently the interviewer waits before stepping in when the
-    // storyteller pauses. Configured per-dossier in seconds; default 1.5s.
+    // storyteller pauses. Configured per-dossier in seconds; default 2.5s.
     endOfSpeechSilenceMs: Math.round((dossier?.responseWaitSeconds ?? DEFAULT_RESPONSE_WAIT_SECONDS) * 1000),
-    // Storytellers often pause mid-thought while recalling. In 'manual' mode we
-    // drive turn boundaries client-side (bot waits responseWaitSeconds of real
-    // silence). In 'auto' mode we fall back to Gemini's server VAD with LOW
-    // end-of-speech sensitivity so it's at least less eager to grab the turn.
+    // Storytellers often pause mid-thought while recalling. In 'auto' mode
+    // Gemini's server VAD, at LOW end-of-speech sensitivity, waits
+    // endOfSpeechSilenceMs of silence. In 'manual' mode the client drives turn
+    // boundaries and waits the same time.
     endOfSpeechSensitivity: 'LOW',
     manualTurnControl: turnMode === 'manual',
   };

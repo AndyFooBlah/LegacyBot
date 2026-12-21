@@ -187,7 +187,7 @@ export interface Dossier {
   selectedVoice: VoicePreset;
   personality: PersonalityMode;
   interviewerNotes: string; // admin instructions for the AI interviewer
-  responseWaitSeconds?: number; // how long the interviewer waits after the storyteller pauses before responding (default 1.5s); maps to VoiceCommon endOfSpeechSilenceMs
+  responseWaitSeconds?: number; // how long the interviewer waits after the storyteller pauses before responding (default DEFAULT_RESPONSE_WAIT_SECONDS in services/liveSession.ts, 2.5s); maps to VoiceCommon endOfSpeechSilenceMs
   profileSummary?: string; // short rolling summary of the storyteller, regenerated after each session; injected into the prompt in place of the full biography (full bio fetched on demand via getBiography)
   inviteEmail?: string; // pre-filled by "New Family Member" flow; shown in DossierEditor invite form
   /** Skip the post-session upload of the recording to the Gemini Files API

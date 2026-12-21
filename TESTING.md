@@ -17,7 +17,7 @@ session.
 | What | Where |
 |---|---|
 | The Live model id | `LIVE_MODEL` in `src/services/gemini.ts`. The only place it is written. |
-| Thinking level | `LIVE_THINKING_LEVEL = 'auto'`, same file. VoiceCommon's model registry turns it into the `thinkingConfig` the model accepts (none for the current model, which rejects the field). |
+| Thinking level | `LIVE_THINKING_LEVEL = 'auto'`, same file. VoiceCommon's model registry turns it into the `thinkingConfig` the model accepts (`MINIMAL` for `gemini-live-1`, the server's own default; the previous `gemini-3.8-live` rejected the field). |
 | Voice, patience, turn-taking mode, tool declarations, opening cue | `src/services/liveSession.ts` (pure: no React, DOM or Firebase) |
 | The system instruction | `buildSessionInstruction` in `src/services/gemini.ts` |
 | The token the session connects with | `functions/src/liveToken.ts`, minting the request in `functions/src/liveTokenConfig.ts` |
@@ -39,7 +39,7 @@ No network, no key; every push and pull request.
 
 | File | Covers |
 |---|---|
-| `src/__tests__/services/liveSession.test.ts` | The exact setup message a session sends, built by VoiceCommon's real `buildLiveConnectConfig` from the app's real inputs for the fictional family: no `thinkingConfig`, LOW end sensitivity, `silenceDurationMs` from the dossier, the voice, sixteen tools in order, resumption and compression on. `'auto'` thinking equals the old hand-set `'none'`. The default wait, a long wait, and `'manual'` turn mode. |
+| `src/__tests__/services/liveSession.test.ts` | The exact setup message a session sends, built by VoiceCommon's real `buildLiveConnectConfig` from the app's real inputs for the fictional family: `thinkingConfig` `MINIMAL`, LOW end sensitivity, `silenceDurationMs` from the dossier, the voice, sixteen tools in order, resumption and compression on. `'auto'` thinking differs from `'none'` only by that `MINIMAL`. The default wait, a long wait, and `'manual'` turn mode. |
 | `src/__tests__/hooks/useUnifiedSessionLiveConfig.test.tsx` | The hook itself: renders `useUnifiedSession` with VoiceCommon real except for a spy on `useSession`, and checks the options, tools, instruction and opening cue it passes produce that setup. |
 | `src/__tests__/services/liveProbe.test.ts` | The diagnostics probe: URL, setup message, success only on `setupComplete`, the close code and reason on rejection, the token never in an error, and that `SystemDiagnostics` opens no WebSocket of its own. |
 | `src/__tests__/services/liveTokenContract.test.ts` | Client and broker cannot drift: the mint API version against the connect version, a model lock (if ever added) against `LIVE_MODEL`, and that the callable mints with the shared request. |
@@ -73,10 +73,33 @@ ever. The checks come from `@andyfooblah/voice-common/testing`; its TESTING.md d
 
 | File | Runs |
 |---|---|
-| `interviewSession.live.test.ts` | A returning session under server VAD with the dossier's 3 s wait: setup accepted; all sixteen tool declarations accepted; the opening cue yields a spoken greeting (tool calls made on the way are answered, as the app does); a spoken turn is transcribed and answered; tool round trips with `recordFact` and with `searchContext` (stubbed result, which the bot must use); barge-in; session resumption across a reconnect; context compression; the model is listed; the ephemeral-token path; latency. Also setup and greeting for a first session. |
-| `turnTaking.live.test.ts` | Patience at the default wait (1.5 s) and at a long one (5 s): a pause of 60% of the wait is one turn and the bot stays silent through it. Then `TURN_MODE = 'manual'`: setup, a manual turn, a tool round trip, barge-in, latency. |
+| `interviewSession.live.test.ts` | A returning session under server VAD with the dossier's 3 s wait: setup accepted; all sixteen tool declarations accepted; the opening cue yields a spoken greeting (tool calls made on the way are answered, as the app does); a spoken turn is transcribed and answered; tool round trips with `recordFact` (VoiceCommon's check) and with `searchContext` (the app's `runToolRecall`, which follows the reply across turns; stubbed result, which the bot must use); barge-in; session resumption across a reconnect; context compression; the model is listed; the ephemeral-token path; latency. Also setup and greeting for a first session. |
+| `turnTaking.live.test.ts` | Patience at the default wait (2.5 s since #230; 1.5 s before) and at a long one (5 s): a pause of 60% of the wait is one turn and the bot stays silent through it. Then `TURN_MODE = 'manual'`: setup, a manual turn, a tool round trip, barge-in, latency. |
 | `greeting.live.test.ts` | The greeting arrives exactly once, for the largest instruction production builds (a full biography inlined, about 29,000 characters), the usual lean one, and a first session. After the greeting the microphone "opens" onto ten seconds of silence; the bot must not start over. A doubled greeting is a known historical defect, so this one fails loudly with the trace. |
 | `tokenBroker.live.test.ts` | Mints a token exactly as the callable does (same request, same API version, the Cloud Functions package's own SDK when installed), opens a production session with it and gets the greeting; confirms the token is refused on a second use; runs the diagnostics probe with a real token; confirms the probe fails for a made-up token; confirms the URL form the probe used to use is refused. |
+
+### Results, 2026-12-21 (`gemini-live-1`, #230)
+
+36 of 36 passed in 7 minutes 9 seconds, against `gemini-live-1` with `@andyfooblah/voice-common` 0.17.0. One check warned and one passed only on its retry:
+
+- **`model-listed` warns by design.** `models.list` does not enumerate `gemini-live-1`, but `models.get` resolves it and setup succeeds.
+- **The returning-session greeting doubled once and passed on the retry.** Mid-greeting the bot called `updateQuestionStatus`, finished its sentence and completed the turn; the tool result then prompted a second turn that opened "Hi Teo," again. VoiceCommon answers every tool except `endSession` with the default scheduling, so a bookkeeping result can make this model speak. The fix belongs in VoiceCommon (a `SILENT` response for bookkeeping tools).
+- **`searchContext` now uses an app-side check.** In the first full run VoiceCommon's `checkToolRoundTrip` failed twice: the bot was still speaking a filler ("let me see what we have here…") when the result arrived, and the check reads only up to the filler's `turnComplete`. The answer came one turn later every time (three of three runs), naming the boat 5 to 10 seconds after the result. `runToolRecall` in `liveEnv.ts` follows the reply across turns, as the app's session does.
+
+| Preset | Check | Result | Measured |
+|---|---|---|---|
+| interview / returning | setup | pass | setup in 354 ms, 16 tools, thinkingLevel MINIMAL |
+| interview / returning | opening-cue | pass | first audio 590 ms |
+| interview / returning | audio-turn | pass | transcribed 100%, first audio 3291 ms after speech (3 s wait) |
+| interview / returning / recordFact | tool-round-trip | pass | tool called in 456 ms, reply 1159 ms after the result |
+| interview / returning | tool-round-trip / searchContext | pass | tool called in 1256 ms, the answer turn ended 7980 ms after the result, one `turnComplete` before it |
+| interview / returning | barge-in | pass | interrupted 314 ms after the user started speaking |
+| interview / returning | latency | pass | median 3217 ms from end of speech to first audio (3 s wait) |
+| auto / wait=2.5s (default) | patience | pass | silent through a 1500 ms pause, one turn, answered 2818 ms after speech |
+| auto / wait=5s | patience | pass | silent through a 3000 ms pause, one turn, answered 5308 ms after speech |
+| manual | latency | pass | median 692 ms |
+| greeting / returning | greeting-once | pass on retry | first attempt doubled (see above) |
+| token broker | broker-token-session | pass | minted on v1alpha with the functions SDK 1.47.0, greeted in 526 ms |
 
 ### Results, 2026-11-15
 

@@ -93,9 +93,9 @@ describe('buildSessionLiveOptions', () => {
     });
   });
 
-  it('falls back to the 1.5 s default wait when the dossier has none', () => {
-    expect(DEFAULT_RESPONSE_WAIT_SECONDS).toBe(1.5);
-    expect(buildSessionLiveOptions({ selectedVoice: 'Puck' }).endOfSpeechSilenceMs).toBe(1500);
+  it('falls back to the 2.5 s default wait when the dossier has none', () => {
+    expect(DEFAULT_RESPONSE_WAIT_SECONDS).toBe(2.5);
+    expect(buildSessionLiveOptions({ selectedVoice: 'Puck' }).endOfSpeechSilenceMs).toBe(2500);
   });
 
   it('rounds fractional seconds to whole milliseconds', () => {
@@ -106,7 +106,7 @@ describe('buildSessionLiveOptions', () => {
     const options = buildSessionLiveOptions(undefined);
     expect(options.speechConfig).toBeUndefined();
     expect(options.liveModel).toBe(LIVE_MODEL);
-    expect(options.endOfSpeechSilenceMs).toBe(1500);
+    expect(options.endOfSpeechSilenceMs).toBe(2500);
   });
 
   it("the app runs in 'auto' turn mode; 'manual' is the supported alternative", () => {
@@ -172,6 +172,8 @@ describe('the Live setup a session sends (buildLiveConnectConfig on the real inp
       // with full context and the recording continues uninterrupted.
       sessionResumption: {},
       contextWindowCompression: { slidingWindow: {} },
+      // 'auto' thinking on LIVE_MODEL: MINIMAL, the server's own default.
+      thinkingConfig: { thinkingLevel: 'MINIMAL' },
     });
   });
 
@@ -179,14 +181,15 @@ describe('the Live setup a session sends (buildLiveConnectConfig on the real inp
     const info = getLiveModelInfo(LIVE_MODEL)!;
     if (info.thinking.support === 'rejected') {
       expect(config).not.toHaveProperty('thinkingConfig');
-    } else if (info.thinking.support === 'required') {
+    } else {
       expect(config.thinkingConfig?.thinkingLevel).toBe(info.thinking.autoLevel);
     }
   });
 
-  it("'auto' thinking gives the same setup as the previous hand-set 'none'", () => {
-    // This is the proof that replacing thinkingLevel: 'none' with 'auto'
-    // changed nothing for the current model.
+  it("'auto' thinking differs from 'none' only by the model's default thinking level", () => {
+    // On the previous model 'auto' and 'none' sent the same setup. On
+    // LIVE_MODEL 'auto' adds MINIMAL, which is what the server does when the
+    // field is omitted; nothing else in the setup may change.
     expect(LIVE_THINKING_LEVEL).toBe('auto');
     const o = inputs.liveOptions;
     const withNone = buildLiveConnectConfig({
@@ -199,7 +202,8 @@ describe('the Live setup a session sends (buildLiveConnectConfig on the real inp
       endOfSpeechSilenceMs: o.endOfSpeechSilenceMs,
       endOfSpeechSensitivity: o.endOfSpeechSensitivity,
     });
-    expect(config).toEqual(withNone);
+    expect(withNone).not.toHaveProperty('thinkingConfig');
+    expect(config).toEqual({ ...withNone, thinkingConfig: { thinkingLevel: 'MINIMAL' } });
   });
 
   it('a thinking level the model rejects fails before connecting, not as a 1007 close', () => {
@@ -214,7 +218,7 @@ describe('the Live setup a session sends (buildLiveConnectConfig on the real inp
     const patient = connectConfigFor(buildFurtadoSessionInputs('returning', { responseWaitSeconds: 5 }));
     expect(patient.realtimeInputConfig?.automaticActivityDetection?.silenceDurationMs).toBe(5000);
     const unset = connectConfigFor(buildFurtadoSessionInputs('returning', { responseWaitSeconds: null }));
-    expect(unset.realtimeInputConfig?.automaticActivityDetection?.silenceDurationMs).toBe(1500);
+    expect(unset.realtimeInputConfig?.automaticActivityDetection?.silenceDurationMs).toBe(2500);
   });
 
   it("in 'manual' turn mode the server's VAD is off and nothing else changes", () => {

@@ -40,23 +40,26 @@
  * spell a Live model id; src/__tests__/liveModelGuard.test.ts enforces that,
  * and requires this one to be a model VoiceCommon's registry marks current.
  *
- * `gemini-3.8-live` is the stable Live model (released 2026-09-15) and was
- * still the newest when re-checked against the provider docs on 2026-11-15.
- * Pricing: $0.75/1M text in, $3.00/1M audio in, $4.50/1M text out,
- * $12.00/1M audio out.
+ * `gemini-live-1` (Gemini Live 1) is the production Live model, released
+ * 2026-12-16 (model-history: replaced gemini-3.8-live, now previous-generation).
+ * Moved here on 2026-12-21 with VoiceCommon 0.17.0 (#230). It serves on
+ * v1alpha and v1beta and returns 404 on v1 (VoiceCommon pins v1alpha), its
+ * output is audio only, and tool calls are asynchronous. It is absent from
+ * `models.list` but `models.get` resolves it.
  *
  * Before changing it: verify the new id against the provider docs, change it
  * here only, and run `npm run test:live` (TESTING.md). Live models disagree
- * about `thinkingConfig` (this one rejects it; the extended-thinking variant
- * requires it), and a mismatch closes the WebSocket with 1007 at setup.
+ * about `thinkingConfig` (the previous-generation model rejects it; `gemini-live-1`
+ * accepts MINIMAL to HIGH but closes with 1007 on XHIGH), and a mismatch
+ * closes the WebSocket with 1007 at setup.
  */
-export const LIVE_MODEL = 'gemini-3.8-live';
+export const LIVE_MODEL = 'gemini-live-1';
 
 /**
  * VoiceCommon `thinkingLevel` for Live sessions. `'auto'` derives the
- * `thinkingConfig` from the model: omitted for `gemini-3.8-live`, the lowest
- * accepted level for a model that requires one. An offline test proves it
- * produces the same setup as the previous hand-set `'none'`.
+ * `thinkingConfig` from the model's registry entry: for `gemini-live-1` it
+ * sends `MINIMAL`, the server's own default, so the setup asks for nothing
+ * the model would not do anyway.
  */
 export const LIVE_THINKING_LEVEL = 'auto' as const;
 

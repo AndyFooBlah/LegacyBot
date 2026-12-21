@@ -230,3 +230,95 @@ export async function runGreeting(
     turnCompletes: session.events('turnComplete', since).length,
   };
 }
+
+export interface ToolRecallRun {
+  /** Everything the bot said after the tool result was sent. */
+  reply: string;
+  /** Whether the bot was speaking (a filler) before the result was sent. */
+  spokeBeforeToolResponse: boolean;
+  /** `turnComplete`s between the tool result and the turn that used it. */
+  turnCompletesBeforeUse: number;
+  toolCallMs: number;
+  /** From the tool result to the end of the turn that used it. */
+  toolResponseToUseMs: number;
+}
+
+/**
+ * Ask something that needs `expectTool`, answer it with `result`, and follow
+ * the bot's speech across turns until it says `expectInReply`.
+ *
+ * VoiceCommon's `checkToolRoundTrip` reads the reply only up to the first
+ * `turnComplete` after the tool result. On `gemini-live-1` the bot often keeps
+ * talking while the call runs ("let me see what we have here…"), the result
+ * arrives during that filler, the filler's `turnComplete` follows, and the
+ * answer is spoken as a further turn, which that check never reads. The app
+ * (VoiceCommon's `useSession`) plays every turn, so this follows them too:
+ * the result counts as used if any reply within `timeoutMs` names it. Other
+ * tool calls are answered as the app's `onToolCall` would.
+ */
+export async function runToolRecall(
+  session: LiveTestSession,
+  options: { prompt: string; expectTool: string; result: string; expectInReply: string; timeoutMs?: number },
+): Promise<ToolRecallRun> {
+  const timeoutMs = options.timeoutMs ?? 40_000;
+  const deadline = Date.now() + timeoutMs;
+  const since = session.mark();
+  const sentAt = session.now();
+  session.sendText(options.prompt);
+  const fail = (what: string): never => {
+    throw new Error(
+      `${what}; said: "${session.outputText(since).trim().slice(0, 160)}"\n  ` + formatLiveTrace(session.trace, 60).join('\n  '),
+    );
+  };
+  const waitUntilDeadline = (predicate: Parameters<LiveTestSession['waitFor']>[0], cursor: number, description: string) =>
+    session.waitFor(predicate, Math.max(1, deadline - Date.now()), { since: cursor, description }).catch((err: unknown) => {
+      if (err instanceof LiveWaitError && !err.closed) return undefined;
+      throw err;
+    });
+
+  // 1. The call, answering any other tool on the way.
+  let cursor = since;
+  let callAt: number | undefined;
+  let call: { id: string; name: string } | undefined;
+  while (!call) {
+    const event = await waitUntilDeadline((e) => e.type === 'toolCall', cursor, `a call to ${options.expectTool}`);
+    if (!event || event.type !== 'toolCall') return fail(`the model never called '${options.expectTool}'`);
+    cursor = session.trace.indexOf(event) + 1;
+    for (const c of event.calls) {
+      if (c.name === options.expectTool && !call) {
+        call = c;
+        callAt = event.t;
+      } else {
+        session.respondToTool(c, stubToolResult(c.name));
+      }
+    }
+  }
+
+  // 2. The result, then every turn until one names it.
+  const spokeBeforeToolResponse = session.audioBytes(since) > 0;
+  const replyFrom = session.mark();
+  const respondedAt = session.now();
+  session.respondToTool(call, options.result);
+  cursor = replyFrom;
+  let turnCompletes = 0;
+  for (;;) {
+    const event = await waitUntilDeadline((e) => e.type === 'turnComplete' || e.type === 'toolCall', cursor, `a reply naming "${options.expectInReply}"`);
+    if (!event) return fail(`no reply named "${options.expectInReply}" within ${timeoutMs} ms of the prompt`);
+    cursor = session.trace.indexOf(event) + 1;
+    if (event.type === 'toolCall') {
+      for (const c of event.calls) session.respondToTool(c, stubToolResult(c.name));
+      continue;
+    }
+    const reply = session.outputText(replyFrom).trim();
+    if (reply.toLowerCase().includes(options.expectInReply.toLowerCase())) {
+      return {
+        reply,
+        spokeBeforeToolResponse,
+        turnCompletesBeforeUse: turnCompletes,
+        toolCallMs: Math.round((callAt ?? sentAt) - sentAt),
+        toolResponseToUseMs: Math.round(event.t - respondedAt),
+      };
+    }
+    turnCompletes += 1;
+  }
+}

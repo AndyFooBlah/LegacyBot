@@ -43,6 +43,7 @@ import { PersonalityMode, VoicePreset, PromptPhoto, MiscFact, ConsentMethod } fr
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Timestamp } from 'firebase/firestore';
 import { MediaImage } from '../shared/ResolvedMedia';
+import { DEFAULT_RESPONSE_WAIT_SECONDS } from '../../services/liveSession';
 import {
   RETENTION_DAYS,
   isDossierDeleted,
@@ -436,12 +437,12 @@ export const DossierEditor: React.FC = () => {
               min={0.5}
               max={5}
               step={0.5}
-              value={dossier.responseWaitSeconds ?? 1.5}
+              value={dossier.responseWaitSeconds ?? DEFAULT_RESPONSE_WAIT_SECONDS}
               onChange={(e) => updateDossier({ responseWaitSeconds: parseFloat(e.target.value) })}
               className="flex-1 accent-slate-600"
             />
             <span className="w-14 text-right text-sm font-medium text-slate-700 tabular-nums">
-              {(dossier.responseWaitSeconds ?? 1.5).toFixed(1)}s
+              {(dossier.responseWaitSeconds ?? DEFAULT_RESPONSE_WAIT_SECONDS).toFixed(1)}s
             </span>
           </div>
           <p className="text-xs text-slate-400">

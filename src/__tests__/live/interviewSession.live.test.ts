@@ -43,7 +43,7 @@ import {
 import { LIVE_MODEL } from '../../services/gemini';
 import { buildFurtadoSessionInputs } from './furtadoSession';
 import type { FurtadoSessionInputs } from './furtadoSession';
-import { LIVE_API_KEY, customCheck, describeLive, expectCheck, runGreeting, targetFor } from './liveEnv';
+import { LIVE_API_KEY, customCheck, describeLive, expectCheck, runGreeting, runToolRecall, targetFor } from './liveEnv';
 
 /**
  * Send the opening cue as the app does and require a spoken, transcribed
@@ -106,20 +106,35 @@ describeLive(`live: interview session on ${LIVE_MODEL} (returning session, serve
   });
 
   it('tool round trip: searchContext is called to recall something and the result is used', async () => {
-    expectCheck(
-      await checkToolRoundTrip(target, {
-        prompt:
-          'What was the name of the first boat I worked on, before we bought ours? ' +
-          'I told you about it before. Can you look it up?',
-        expectTool: 'searchContext',
-        // A stubbed search result in the shape the real tool returns: plain
-        // text. The fact is from the fictional family's timeline and is NOT
-        // in this instruction, so a reply that names the boat used the result.
-        result: 'From a previous session: Teo first went to sea in 1966, on the scalloper Estrela do Mar.',
-        expectInReply: 'Estrela',
-      }),
-      `${label} / searchContext`,
-    );
+    // Not VoiceCommon's checkToolRoundTrip: on gemini-live-1 the answer often
+    // comes a turn after the one that check reads (see runToolRecall).
+    await customCheck(label, 'tool-round-trip / searchContext', async () => {
+      const session = await LiveTestSession.connect({ apiKey: target.apiKey, model: target.model, config: target.config });
+      try {
+        const run = await runToolRecall(session, {
+          prompt:
+            'What was the name of the first boat I worked on, before we bought ours? ' +
+            'I told you about it before. Can you look it up?',
+          expectTool: 'searchContext',
+          // A stubbed search result in the shape the real tool returns: plain
+          // text. The fact is from the fictional family's timeline and is NOT
+          // in this instruction, so a reply that names the boat used the result.
+          result: 'From a previous session: Teo first went to sea in 1966, on the scalloper Estrela do Mar.',
+          expectInReply: 'Estrela',
+        });
+        return {
+          detail: `'searchContext' called, answered, and the bot used it: "${run.reply.slice(0, 60)}"`,
+          metrics: {
+            toolCallMs: run.toolCallMs,
+            toolResponseToUseMs: run.toolResponseToUseMs,
+            spokeBeforeToolResponse: run.spokeBeforeToolResponse,
+            turnCompletesBeforeUse: run.turnCompletesBeforeUse,
+          },
+        };
+      } finally {
+        await session.close();
+      }
+    });
   });
 
   it('barge-in: speaking over the bot interrupts it', async () => {

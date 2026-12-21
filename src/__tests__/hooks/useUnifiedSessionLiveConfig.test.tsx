@@ -145,7 +145,6 @@ describe('useUnifiedSession passes the shared Live settings to VoiceCommon', () 
       endOfSpeechSensitivity: options.endOfSpeechSensitivity,
     });
 
-    expect(config).not.toHaveProperty('thinkingConfig');
     expect(config).toEqual({
       systemInstruction: { parts: [{ text: instruction }] },
       responseModalities: ['AUDIO'],
@@ -162,6 +161,8 @@ describe('useUnifiedSession passes the shared Live settings to VoiceCommon', () 
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
       sessionResumption: {},
       contextWindowCompression: { slidingWindow: {} },
+      // 'auto' thinking on LIVE_MODEL: MINIMAL, the server's own default.
+      thinkingConfig: { thinkingLevel: 'MINIMAL' },
     });
 
     // The instruction and cue are the ones the shared builders produce for a
