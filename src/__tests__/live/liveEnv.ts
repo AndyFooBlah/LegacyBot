@@ -24,6 +24,9 @@
 import fs from 'node:fs';
 import { describe } from 'vitest';
 import { LiveWaitError, buildLiveConnectConfig, formatLiveTrace, makeRedactor } from '@andyfooblah/voice-common/testing';
+import { FunctionResponseScheduling } from '@google/genai';
+import { getLiveModelInfo } from '@andyfooblah/voice-common';
+import { SILENT_TOOLS } from '../../services/liveSession';
 import type { LiveAppProfile, LiveCheckResult, LiveCheckTarget, LiveTestSession } from '@andyfooblah/voice-common/testing';
 import type { FurtadoSessionInputs } from './furtadoSession';
 
@@ -128,13 +131,40 @@ export function stubToolResult(name: string): string {
   return 'No additional information found.';
 }
 
+/**
+ * Answer a tool call as the app's session would: with the stub result, and
+ * with `scheduling: SILENT` under the rule VoiceCommon's `useSession` applies
+ * to `silentTools` (#232): the tool is listed, the model runs tools
+ * asynchronously, and the bot has spoken since the issuing turn began
+ * (`turnStart`, a trace index). The test answers at once, so "spoke while the
+ * tool ran" cannot arise here. Returns whether the result went silent.
+ */
+export function respondAsApp(session: LiveTestSession, call: { id: string; name: string }, turnStart: number): boolean {
+  const silent =
+    (SILENT_TOOLS as readonly string[]).includes(call.name) &&
+    getLiveModelInfo(session.model)?.toolExecution === 'non-blocking-default' &&
+    session.audioBytes(turnStart) > 0;
+  session.respondToTool(call, stubToolResult(call.name), silent ? { scheduling: FunctionResponseScheduling.SILENT } : undefined);
+  return silent;
+}
+
+/**
+ * Trace index where the turn holding `event` began: just after the last
+ * `turnComplete` before it, and never before `since`.
+ */
+export function turnStartOf(session: LiveTestSession, event: object, since: number): number {
+  const at = session.trace.indexOf(event as (typeof session.trace)[number]);
+  for (let i = at - 1; i >= since; i -= 1) if (session.trace[i].type === 'turnComplete') return i + 1;
+  return since;
+}
+
 /** Answer every tool call in the trace that has not been answered yet. */
 export function answerPendingToolCalls(session: LiveTestSession, since: number): string[] {
   const answered: string[] = [];
   for (const event of session.events('toolCall', since)) {
     for (const call of event.calls) {
       if (session.trace.some((e) => e.type === 'sentToolResponse' && e.id === call.id)) continue;
-      session.respondToTool(call, stubToolResult(call.name));
+      respondAsApp(session, call, turnStartOf(session, event, since));
       answered.push(call.name);
     }
   }
@@ -150,6 +180,8 @@ export interface GreetingRun {
   greeting: string;
   /** Tools the bot called while opening, in order (each was answered). */
   toolCalls: string[];
+  /** Of those, the ones answered with `scheduling: SILENT`. */
+  silentToolCalls: string[];
   firstAudioMs: number;
   turnCompletes: number;
 }
@@ -179,7 +211,9 @@ export async function runGreeting(
 
   const deadline = Date.now() + timeoutMs;
   const toolCalls: string[] = [];
+  const silentToolCalls: string[] = [];
   let cursor = since;
+  let turnStart = since;
   let firstAudioT: number | undefined;
   let turnCompleteAfterAudio = false;
   const fail = (what: string): never => {
@@ -213,9 +247,10 @@ export async function runGreeting(
       turnCompleteAfterAudio = false;
     } else if (event.type === 'turnComplete') {
       if (firstAudioT !== undefined) turnCompleteAfterAudio = true;
+      turnStart = cursor;
     } else if (event.type === 'toolCall') {
       for (const call of event.calls) {
-        session.respondToTool(call, stubToolResult(call.name));
+        if (respondAsApp(session, call, turnStart)) silentToolCalls.push(call.name);
         toolCalls.push(call.name);
       }
     }
@@ -226,6 +261,7 @@ export async function runGreeting(
     settled: session.mark(),
     greeting: session.outputText(since).trim(),
     toolCalls,
+    silentToolCalls,
     firstAudioMs: Math.round((firstAudioT ?? sentAt) - sentAt),
     turnCompletes: session.events('turnComplete', since).length,
   };
@@ -289,7 +325,7 @@ export async function runToolRecall(
         call = c;
         callAt = event.t;
       } else {
-        session.respondToTool(c, stubToolResult(c.name));
+        respondAsApp(session, c, turnStartOf(session, event, since));
       }
     }
   }
@@ -306,7 +342,7 @@ export async function runToolRecall(
     if (!event) return fail(`no reply named "${options.expectInReply}" within ${timeoutMs} ms of the prompt`);
     cursor = session.trace.indexOf(event) + 1;
     if (event.type === 'toolCall') {
-      for (const c of event.calls) session.respondToTool(c, stubToolResult(c.name));
+      for (const c of event.calls) respondAsApp(session, c, turnStartOf(session, event, since));
       continue;
     }
     const reply = session.outputText(replyFrom).trim();

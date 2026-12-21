@@ -80,6 +80,7 @@ async function greetOnce(variant: InstructionVariant) {
       botNameMentions: nameMentions,
       salutations,
       toolCallsWhileOpening: opening.toolCalls.join(','),
+      silentToolCallsWhileOpening: opening.silentToolCalls.join(','),
       turnCompletesWhileOpening: opening.turnCompletes,
       audioBytesAfterOpening: audioAfterBytes,
       saidAfterOpening: after.slice(0, 60),

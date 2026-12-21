@@ -78,12 +78,19 @@ ever. The checks come from `@andyfooblah/voice-common/testing`; its TESTING.md d
 | `greeting.live.test.ts` | The greeting arrives exactly once, for the largest instruction production builds (a full biography inlined, about 29,000 characters), the usual lean one, and a first session. After the greeting the microphone "opens" onto ten seconds of silence; the bot must not start over. A doubled greeting is a known historical defect, so this one fails loudly with the trace. |
 | `tokenBroker.live.test.ts` | Mints a token exactly as the callable does (same request, same API version, the Cloud Functions package's own SDK when installed), opens a production session with it and gets the greeting; confirms the token is refused on a second use; runs the diagnostics probe with a real token; confirms the probe fails for a made-up token; confirms the URL form the probe used to use is refused. |
 
+### Results, 2026-12-21 (silent bookkeeping tools, voice-common 0.17.1, #232)
+
+The session now passes `silentTools` (`SILENT_TOOLS` in `liveSession.ts`: `updateQuestionStatus`, `recordFact`, `reportEmotionalObservation`, `identifySpeaker`, `setPreferredName`). The live helpers answer tools by the same rule (`respondAsApp` in `liveEnv.ts`), so the greeting checks test what the app sends.
+
+- Full live suite: 36 of 36 passed. `session-resumption` passed on its retry: on the first attempt the bot remembered the code word but refused to say it ("I cannot share that word"), staying in the interviewer's role. No tool was involved.
+- Greetings: 29 attempts (the full run plus eight runs of `greeting.live.test.ts` with retries off), **0 doubled**. In one of them the bot called `updateQuestionStatus` mid-greeting, the case that doubled before; it was answered `SILENT` and the bot greeted once.
+
 ### Results, 2026-12-21 (`gemini-live-1`, #230)
 
 36 of 36 passed in 7 minutes 9 seconds, against `gemini-live-1` with `@andyfooblah/voice-common` 0.17.0. One check warned and one passed only on its retry:
 
 - **`model-listed` warns by design.** `models.list` does not enumerate `gemini-live-1`, but `models.get` resolves it and setup succeeds.
-- **The returning-session greeting doubled once and passed on the retry.** Mid-greeting the bot called `updateQuestionStatus`, finished its sentence and completed the turn; the tool result then prompted a second turn that opened "Hi Teo," again. VoiceCommon answers every tool except `endSession` with the default scheduling, so a bookkeeping result can make this model speak. The fix belongs in VoiceCommon (a `SILENT` response for bookkeeping tools).
+- **The returning-session greeting doubled once and passed on the retry.** Mid-greeting the bot called `updateQuestionStatus`, finished its sentence and completed the turn; the tool result then prompted a second turn that opened "Hi Teo," again. VoiceCommon answers every tool except `endSession` with the default scheduling, so a bookkeeping result can make this model speak. Fixed by #232 (below).
 - **`searchContext` now uses an app-side check.** In the first full run VoiceCommon's `checkToolRoundTrip` failed twice: the bot was still speaking a filler ("let me see what we have here…") when the result arrived, and the check reads only up to the filler's `turnComplete`. The answer came one turn later every time (three of three runs), naming the boat 5 to 10 seconds after the result. `runToolRecall` in `liveEnv.ts` follows the reply across turns, as the app's session does.
 
 | Preset | Check | Result | Measured |

@@ -62,6 +62,7 @@ async function openingCue(inputs: FurtadoSessionInputs) {
         firstAudioMs: opening.firstAudioMs,
         audioSeconds: Number((session.audioBytes(opening.since) / 48_000).toFixed(2)),
         toolCallsWhileOpening: opening.toolCalls.join(','),
+        silentToolCallsWhileOpening: opening.silentToolCalls.join(','),
         turnCompletes: opening.turnCompletes,
       },
     };

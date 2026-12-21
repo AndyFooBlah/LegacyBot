@@ -108,6 +108,7 @@ describe('useUnifiedSession passes the shared Live settings to VoiceCommon', () 
       endOfSpeechSilenceMs: options.endOfSpeechSilenceMs,
       endOfSpeechSensitivity: options.endOfSpeechSensitivity,
       manualTurnControl: options.manualTurnControl,
+      silentTools: options.silentTools,
     }).toEqual(expected);
     // Nothing overrides the API version VoiceCommon pins for ephemeral tokens.
     expect(options.liveApiVersion).toBeUndefined();

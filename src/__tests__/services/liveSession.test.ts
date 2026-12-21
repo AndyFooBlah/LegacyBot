@@ -38,6 +38,7 @@ import {
 import { LIVE_MODEL, LIVE_THINKING_LEVEL } from '../../services/gemini';
 import {
   DEFAULT_RESPONSE_WAIT_SECONDS,
+  SILENT_TOOLS,
   TURN_MODE,
   buildGreetingTrigger,
   buildSessionLiveOptions,
@@ -90,7 +91,16 @@ describe('buildSessionLiveOptions', () => {
       endOfSpeechSilenceMs: 3000,
       endOfSpeechSensitivity: 'LOW',
       manualTurnControl: false,
+      silentTools: SILENT_TOOLS,
     });
+  });
+
+  it('silences only bookkeeping tools, never a lookup whose result the bot must speak', () => {
+    expect([...SILENT_TOOLS].sort()).toEqual(
+      ['identifySpeaker', 'recordFact', 'reportEmotionalObservation', 'setPreferredName', 'updateQuestionStatus'],
+    );
+    const declared = buildSessionTools(true).map((t) => t.name);
+    for (const name of SILENT_TOOLS) expect(declared, name).toContain(name);
   });
 
   it('falls back to the 2.5 s default wait when the dossier has none', () => {

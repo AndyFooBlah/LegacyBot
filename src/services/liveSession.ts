@@ -69,6 +69,27 @@ export const TURN_MODE: TurnMode = 'auto';
  */
 export const DEFAULT_RESPONSE_WAIT_SECONDS = 2.5;
 
+/**
+ * Tools whose results the bot should not talk about: each only records state
+ * and returns 'ok' (or, for an invented question id, a correction the model
+ * reads without needing to say anything). VoiceCommon's `useSession` sends
+ * their results with `scheduling: SILENT` when the bot has already spoken in
+ * the turn that issued the call, so a result arriving after the greeting
+ * cannot prompt a second greeting (#232). A listed tool called instead of
+ * speaking is answered normally, so there is no dead air.
+ *
+ * Never list a lookup (searchContext, getBiography, getQuestionFindings,
+ * searchPlace, getWeather, showPhoto, …): after a filler such as "let me
+ * check", a silent result would never be spoken.
+ */
+export const SILENT_TOOLS = [
+  'updateQuestionStatus',
+  'recordFact',
+  'reportEmotionalObservation',
+  'identifySpeaker',
+  'setPreferredName',
+] as const;
+
 /** The `useSession` options that decide the Live setup message. */
 export interface SessionLiveOptions {
   liveModel: string;
@@ -77,6 +98,7 @@ export interface SessionLiveOptions {
   endOfSpeechSilenceMs: number;
   endOfSpeechSensitivity: 'LOW';
   manualTurnControl: boolean;
+  silentTools: readonly string[];
 }
 
 /**
@@ -107,6 +129,8 @@ export function buildSessionLiveOptions(
     // boundaries and waits the same time.
     endOfSpeechSensitivity: 'LOW',
     manualTurnControl: turnMode === 'manual',
+    // Bookkeeping results never prompt speech after the bot has spoken (#232).
+    silentTools: SILENT_TOOLS,
   };
 }
 
