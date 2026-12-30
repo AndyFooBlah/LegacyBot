@@ -32,6 +32,7 @@ import {
   cacheWikipediaArticle,
 } from './services/externalSearch';
 import { mintGeminiLiveToken, invokeGemini, embedGemini } from './services/geminiBroker';
+import { KNOWLEDGE_MODELS, withLowThinking } from './services/gemini';
 
 // LegacyBot initializes Firebase directly in src/services/firebase.ts.
 // VoiceCommon must also be initialized so its internal `db` binding is set
@@ -61,7 +62,8 @@ initializeVoiceCommon({
 // the admin-SDK callable so clients can never write (and thus poison) the
 // shared wikipedia_cache collection directly.
 initializeKnowledgeCommon({
-  gemini: { invokeGemini, embedContent: embedGemini },
+  gemini: { invokeGemini: withLowThinking(invokeGemini), embedContent: embedGemini },
+  models: KNOWLEDGE_MODELS,
   firestore: db,
   toolOverrides: {
     searchPlace,

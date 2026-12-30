@@ -89,7 +89,7 @@ const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 /** Transcribe a finished file and return the share of expected words heard, in order-free terms. */
 async function verify(file: string, mimeType: string, expected: string): Promise<number> {
   const r = await ai.models.generateContent({
-    model: 'gemini-3.8-flash',
+    model: 'gemini-helium',
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: readFileSync(file).toString('base64') } }, { text: 'Transcribe every word spoken, verbatim, nothing else. Write every number and date in words, never digits.' }] }],
     config: { temperature: 0 },
   });

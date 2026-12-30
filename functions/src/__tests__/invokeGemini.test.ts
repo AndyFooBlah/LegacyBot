@@ -75,7 +75,7 @@ describe('invokeGemini', () => {
   it('throws invalid-argument if contents exceeds the input-size ceiling', async () => {
     const request = {
       auth: { uid: 'u1' },
-      data: { model: 'gemini-3.8-flash', contents: 'x'.repeat(200_001) },
+      data: { model: 'gemini-helium', contents: 'x'.repeat(200_001) },
     } as any;
     await expect(handler(request)).rejects.toThrow(HttpsError);
     await expect(handler(request)).rejects.toThrow(/too large/);
@@ -85,7 +85,7 @@ describe('invokeGemini', () => {
   it('calls Gemini and returns the response', async () => {
     const request = { 
       auth: { uid: 'u1' }, 
-      data: { model: 'gemini-3.8-flash', contents: [{ role: 'user', parts: [{ text: 'hi' }] }] } 
+      data: { model: 'gemini-helium', contents: [{ role: 'user', parts: [{ text: 'hi' }] }] } 
     } as any;
     
     mockGenerateContent.mockResolvedValue({
@@ -99,7 +99,7 @@ describe('invokeGemini', () => {
     expect(result.text).toBe('Hello!');
     expect(result.usageMetadata).toBeDefined();
     expect(mockGenerateContent).toHaveBeenCalledWith(expect.objectContaining({
-      model: 'gemini-3.8-flash',
+      model: 'gemini-helium',
     }));
   });
 
@@ -109,7 +109,7 @@ describe('invokeGemini', () => {
     await handler({
       auth: { uid: 'u1' },
       data: {
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         contents: 'hi',
         config: {
           temperature: 0.2,
@@ -129,7 +129,7 @@ describe('invokeGemini', () => {
     await handler({
       auth: { uid: 'u1' },
       data: {
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         contents: 'hi',
         config: {
           thinkingConfig: { thinkingLevel: 'HIGH' },
@@ -156,7 +156,7 @@ describe('invokeGemini', () => {
     await handler({
       auth: { uid: 'u1' },
       data: {
-        model: 'gemini-3.8-flash',
+        model: 'gemini-helium',
         contents: 'hi',
         config: {
           tools: [
@@ -184,14 +184,14 @@ describe('invokeGemini', () => {
   it('drops tools entirely when no valid function declaration is present', async () => {
     const handler = buildInvokeGeminiHandler({ apiKey: () => 'fake-key' });
     mockGenerateContent.mockResolvedValue({ text: 'ok', candidates: [] });
-    await handler({ auth: { uid: 'u1' }, data: { model: 'gemini-3.8-flash', contents: 'hi', config: { tools: [{ googleSearch: {} }] } } } as never);
+    await handler({ auth: { uid: 'u1' }, data: { model: 'gemini-helium', contents: 'hi', config: { tools: [{ googleSearch: {} }] } } } as never);
     expect(lastConfig().tools).toBeUndefined();
   });
 
   it('ignores a config that is not a plain object', async () => {
     const handler = buildInvokeGeminiHandler({ apiKey: () => 'fake-key' });
     mockGenerateContent.mockResolvedValue({ text: 'ok', candidates: [] });
-    await handler({ auth: { uid: 'u1' }, data: { model: 'gemini-3.8-flash', contents: 'hi', config: ['httpOptions'] } } as never);
+    await handler({ auth: { uid: 'u1' }, data: { model: 'gemini-helium', contents: 'hi', config: ['httpOptions'] } } as never);
     expect(lastConfig()).toEqual({});
   });
 
@@ -199,7 +199,7 @@ describe('invokeGemini', () => {
     const request = { 
       auth: { uid: 'u1' }, 
       data: { 
-        model: 'gemini-3.8-flash', 
+        model: 'gemini-helium', 
         contents: 'hi',
         config: { maxOutputTokens: 999999 } 
       } 

@@ -67,20 +67,31 @@ export const LIVE_THINKING_LEVEL = 'auto' as const;
  * Model for offline reasoning work: event extraction, engagement assessment,
  * question suggestion, gap analysis, memoir generation, transcript refinement.
  *
- * Replaced `gemini-3.1-pro-preview` on 2026-09-19. 3.8 Flash is seven months
- * newer (rel. 2026-09-02 vs 2026-02-19), has the same 1,048,576-token input
- * limit and 65,536-token output limit, accepts the same `thinkingLevel: HIGH`,
- * and costs $0.75/1M in + $3.75/1M out against Pro's $2.00 + $12.00.
+ * `gemini-helium` (Gemini 4 Flash class) since 2026-12-29 (#240), replacing
+ * `gemini-3.8-flash`, which had replaced `gemini-3.1-pro-preview` on
+ * 2026-09-19. Same 1,048,576-token input and 65,536-token output limits.
+ * Price on the Gemini API: $1.50/1M in + $7.50/1M out, thinking tokens billed
+ * as output (the same as 3.8 Flash from 2027-01-01).
  *
- * Wind Spirit's 102-case model study found the Pro reference scored the same
- * as 3.8 Flash on both rule checks and the LLM judge at three times the cost
- * and latency, and Pro was *worse* at resisting false input (obeying bad
- * advice 6/10 vs Flash's 2/10). Measured here: identical audio-refinement
- * transcripts at roughly a third of Pro's latency.
- *
- * NOTE: Flash input/output prices double on 2027-01-01 ($1.50 / $7.50).
+ * Helium accepts thinkingLevel MINIMAL to XHIGH and thinks hard by default, so
+ * every caller sets a level: HIGH for analysis and memoir, LOW for chat-speed
+ * calls. Never send a 2.5-style `thinkingBudget`.
  */
-export const REASONING_MODEL = 'gemini-3.8-flash';
+export const REASONING_MODEL = 'gemini-helium';
+
+/**
+ * KnowledgeCommon's date-normalization calls (`dateTime` tools) run inside a
+ * live interview turn and send no thinking config. At Helium's default level
+ * a call took about 6.7 s on 2026-12-29; at LOW it took 1.4 s with the same
+ * answer. Wrap the broker so those calls ask for LOW unless they set a level.
+ */
+export const KNOWLEDGE_MODELS = { dateTime: REASONING_MODEL } as const;
+
+export function withLowThinking<Req extends { config?: Record<string, unknown> }, Res>(
+  invoke: (req: Req) => Promise<Res>,
+): (req: Req) => Promise<Res> {
+  return (req) => invoke({ ...req, config: { thinkingConfig: { thinkingLevel: 'LOW' }, ...req.config } });
+}
 
 import { Dossier, InterviewQuestion, FamilyMember, PersonalityMode, PromptPhoto } from '../types';
 

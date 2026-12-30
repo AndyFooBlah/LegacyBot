@@ -108,7 +108,7 @@ Design points:
   `email`). A second hand-kept copy of the interviewer's rules would drift, and the rules are the
   product. The written modes add a short section: you are writing, not speaking; ask one question; keep
   it under about 120 words; in email, quote one thing they said last time so they know they were read.
-- **Model.** `REASONING_MODEL` (`gemini-3.8-flash` today), with function calling. No live audio model is
+- **Model.** `REASONING_MODEL` (`gemini-helium` today), with function calling. No live audio model is
   involved. Verify the id against the provider's pages when building; that is the standing rule.
 - **Tools run on the server with the server's checks.** The client never names a tool or passes tool
   configuration. This matters because the model broker deliberately refuses client-supplied tools.

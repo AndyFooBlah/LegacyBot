@@ -76,7 +76,7 @@ describe('useTextSession', () => {
   it("uses the interviewer's own instruction with the written-mode rules appended, and only function declarations as tools", async () => {
     await started();
     const req = invokeGemini.mock.calls[0][0];
-    expect(req.model).toBe('gemini-3.8-flash');
+    expect(req.model).toBe('gemini-helium');
     expect(req.config.systemInstruction.startsWith('BASE INSTRUCTION')).toBe(true);
     expect(req.config.systemInstruction).toMatch(/TYPED, not spoken/);
     expect(req.config.tools).toHaveLength(1);

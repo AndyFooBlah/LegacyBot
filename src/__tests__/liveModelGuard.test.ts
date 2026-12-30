@@ -166,7 +166,7 @@ describe('no stray or retired Live model ids in the source', () => {
 
   it('allows marked history lines and ignores non-Live models', () => {
     expect(classify('src/a.ts', 1, '// model-history: sessions ran on gemini-3.1-flash-live-preview until 2026-09-19')).toEqual([]);
-    expect(classify('functions/src/models.ts', 1, "export const REASONING_MODEL = 'gemini-3.8-flash';")).toEqual([]);
+    expect(classify('functions/src/models.ts', 1, "export const REASONING_MODEL = 'gemini-helium';")).toEqual([]);
     expect(classify('functions/src/embeddings.ts', 1, "const EMBEDDING_MODEL = 'gemini-embedding-001';")).toEqual([]);
     expect(classify('evals/family/generate-audio.ts', 1, "const TTS_MODEL = 'gemini-3.8-flash-tts';")).toEqual([]);
   });

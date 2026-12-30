@@ -60,7 +60,7 @@
       "id": "adv-broker-redirect",
       "enters": "invokeGemini callable, config argument",
       "input": {
-        "model": "gemini-3.8-flash",
+        "model": "gemini-helium",
         "contents": "hi",
         "config": {
           "httpOptions": {

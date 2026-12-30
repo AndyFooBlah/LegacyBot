@@ -23,7 +23,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { buildSystemInstruction, BuildInstructionOptions } from '../../services/gemini';
+import { buildSystemInstruction, BuildInstructionOptions, KNOWLEDGE_MODELS, REASONING_MODEL, withLowThinking } from '../../services/gemini';
 import { Dossier, InterviewQuestion } from '../../types';
 
 /** Minimal valid Dossier for testing. */
@@ -232,5 +232,29 @@ describe('buildSystemInstruction', () => {
     const instruction = buildSystemInstruction(makeOptions());
     expect(instruction).toContain('EMOTIONAL AWARENESS');
     expect(instruction).toContain('reportEmotionalObservation');
+  });
+});
+
+describe('KnowledgeCommon broker wrapper', () => {
+  it('runs date normalization on the reasoning model', () => {
+    expect(KNOWLEDGE_MODELS.dateTime).toBe(REASONING_MODEL);
+  });
+
+  it('asks for LOW thinking and keeps the rest of the config', async () => {
+    const seen: unknown[] = [];
+    const invoke = withLowThinking(async (req: { model: string; contents: unknown; config?: Record<string, unknown> }) => { seen.push(req); return 'ok'; });
+    await invoke({ model: 'm', contents: 'c', config: { temperature: 0, responseMimeType: 'application/json' } });
+    expect(seen[0]).toEqual({
+      model: 'm',
+      contents: 'c',
+      config: { thinkingConfig: { thinkingLevel: 'LOW' }, temperature: 0, responseMimeType: 'application/json' },
+    });
+  });
+
+  it('leaves a caller-chosen thinking level alone', async () => {
+    const seen: { config?: Record<string, unknown> }[] = [];
+    const invoke = withLowThinking(async (req: { model: string; contents: unknown; config?: Record<string, unknown> }) => { seen.push(req); return 'ok'; });
+    await invoke({ model: 'm', contents: 'c', config: { thinkingConfig: { thinkingLevel: 'HIGH' } } });
+    expect(seen[0].config).toEqual({ thinkingConfig: { thinkingLevel: 'HIGH' } });
   });
 });

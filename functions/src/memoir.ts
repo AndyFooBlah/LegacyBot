@@ -23,7 +23,7 @@
  *   Pass 1 — Generate chapter outline from all available material.
  *   Pass 2 — Generate full prose for each chapter with inline citations.
  *
- * Model: REASONING_MODEL (gemini-3.8-flash) with ThinkingLevel.HIGH.
+ * Model: REASONING_MODEL (gemini-helium) with ThinkingLevel.HIGH.
  */
 
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';

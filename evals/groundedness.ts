@@ -30,7 +30,8 @@
  * Baseline recorded 2026-09-19, while generation still ran on
  * gemini-3.1-pro-preview: 206/206 event indices resolved, 83/83 memoir quotes
  * verbatim, across 66 events and 11 chapters. Re-run after new memoirs are
- * generated on gemini-3.8-flash to detect a regression from that switch.
+ * generated on gemini-3.8-flash, and again after the 2026-12-29 move to
+ * gemini-helium (#240), to detect a regression from either switch.
  *
  * Usage:
  *   GOOGLE_CLOUD_QUOTA_PROJECT=legacybot-4814e npx tsx evals/groundedness.ts

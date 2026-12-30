@@ -44,15 +44,17 @@ export { ALLOWED_CONFIG_KEYS, sanitizeFunctionTools };
  * features actually need.
  */
 const ALLOWED_MODELS = new Set<string>([
-  // Stable Flash — the single reasoning/batch model (see src/models.ts).
-  // Replaced gemini-3.1-pro-preview on 2026-09-19 and gemini-3-flash-preview (the deprecations page names
-  // gemini-3.6-flash as its replacement); 3.8 is the newest Flash stable at the
-  // same price, so the preview no longer earns its place. Verified 2026-09-18.
+  // The single text model: REASONING_MODEL (see models.ts), also used for
+  // KnowledgeCommon's date normalization (src/index.tsx). Replaced
+  // gemini-3.8-flash and gemini-3.5-flash-lite on 2026-12-29 (#240); verified
+  // with models.get on the Gemini API that day. Re-verify IDs against the
+  // provider docs before adding any model here.
+  'gemini-helium',
+  // TRANSITIONAL, remove after 2027-01-05 (#240). Browser tabs opened before
+  // the switch still run the old bundle (no forced reload) and send these ids
+  // for post-session analysis and date normalization; refusing them would
+  // drop that analysis. No current code sends them.
   'gemini-3.8-flash',
-  // Stable Flash-Lite, used by @andyfooblah/knowledge-common's Wikipedia
-  // relevance filter (>= 1.3.1). gemini-3.1-flash-lite-preview was shut down
-  // upstream (returns 404) and has been removed; re-verify IDs against
-  // https://ai.google.dev/gemini-api/docs/models before adding any model here.
   'gemini-3.5-flash-lite',
   // NOT upgraded to gemini-embedding-2: the two embedding spaces are
   // incompatible, so switching invalidates every stored vector in
